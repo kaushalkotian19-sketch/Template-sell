@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Slot Booking</title>
+
+  <!-- Firebase Compat SDK (Realtime Database only - lightweight) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #131a2a;
+      --surface-2: #1b2438;
+      --border: #26314a;
+      --text: #f3f6fc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 48px;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 16px;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(145deg, var(--surface), var(--surface-2));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 20px;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .pill.live {
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--success);
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .pill.demo {
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--warning);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+    .tagline { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-row a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .meta-row a:hover { text-decoration: underline; }
+
+    /* Cards & Sections */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .step-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Resource Grid */
+    .resource-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .resource-card {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-align: left;
+      color: var(--text);
+      width: 100%;
+    }
+
+    .resource-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .resource-card.active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.12);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .res-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .res-name { font-weight: 700; font-size: 15px; }
+    .res-price { font-weight: 800; font-size: 15px; color: var(--accent); white-space: nowrap; }
+    .res-sub { font-size: 12px; color: var(--muted); }
+    .res-tag {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+    }
+
+    /* Date Strip */
+    .date-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scrollbar-width: thin;
+    }
+
+    .date-btn {
+      flex: 0 0 auto;
+      min-width: 72px;
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.16s ease;
+    }
+
+    .date-btn:hover { border-color: var(--accent); }
+    .date-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .date-day { font-size: 11px; text-transform: uppercase; opacity: 0.78; font-weight: 600; }
+    .date-num { font-size: 18px; font-weight: 800; line-height: 1.25; }
+    .date-mon { font-size: 11px; opacity: 0.8; }
+
+    /* Slot Grid */
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 8px;
+    }
+
+    .slot-btn {
+      padding: 11px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .slot-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .slot-btn.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .slot-btn.booked {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.25);
+      color: #f87171;
+      cursor: not-allowed;
+      text-decoration: line-through;
+    }
+
+    .slot-btn.past {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    input, textarea, select {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      width: 100%;
+    }
+
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+
+    .summary-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px dashed var(--border);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .summary-total { font-size: 18px; font-weight: 800; color: var(--success); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 18px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-decoration: none;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 14px; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); padding: 6px 10px; font-size: 12px; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .admin-trigger {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .admin-trigger:hover { color: var(--text); border-color: var(--accent); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.8);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .close-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-val { font-size: 18px; font-weight: 800; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+
+    .booking-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 200;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header class="header">
+    <div class="badge-row">
+      <span class="pill" id="brandBadge">Instant Online Booking</span>
+      <span class="pill live" id="syncBadge"><span class="dot"></span> Connecting...</span>
+    </div>
+    <h1 id="brandName">Loading...</h1>
+    <p class="tagline" id="brandTagline"></p>
+    <div class="meta-row">
+      <span id="brandHours"></span>
+      <span id="brandAddress"></span>
+      <a id="brandMaps" href="#" target="_blank" rel="noopener">View on Maps &rarr;</a>
+    </div>
+  </header>
+
+  <!-- Step 1: Resource / Service -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">1</span> Select Space or Service</div>
+    <div class="resource-grid" id="resourceGrid"></div>
+  </section>
+
+  <!-- Step 2: Date -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">2</span> Choose Date</div>
+    <div class="date-strip" id="dateStrip"></div>
+  </section>
+
+  <!-- Step 3: Time Slot -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">3</span> Pick an Available Time Slot</div>
+    <div class="legend">
+      <span><i class="swatch" style="background: var(--surface-2); border: 1px solid var(--border);"></i> Available</span>
+      <span><i class="swatch" style="background: var(--accent);"></i> Selected</span>
+      <span><i class="swatch" style="background: rgba(239,68,68,0.4);"></i> Booked</span>
+    </div>
+    <div class="slot-grid" id="slotGrid"></div>
+  </section>
+
+  <!-- Step 4: Details & Confirm -->
+  <section class="card">
+    <div class="step-title"><span class="step-num">4</span> Your Details</div>
+    <form id="bookingForm">
+      <div class="form-grid">
+        <div class="field">
+          <label for="custName">Full Name *</label>
+          <input id="custName" type="text" placeholder="e.g. Alex Morgan" required />
+        </div>
+        <div class="field">
+          <label for="custPhone">Phone / WhatsApp *</label>
+          <input id="custPhone" type="tel" placeholder="e.g. +1 555 019 2834" required />
+        </div>
+        <div class="field full">
+          <label for="custNote">Notes (Optional)</label>
+          <input id="custNote" type="text" placeholder="Group size, special requests, etc." />
+        </div>
+      </div>
+
+      <div class="summary-box">
+        <div>
+          <div id="summaryText" style="font-weight: 600;">Select a service and time slot above</div>
+          <div id="paymentNote" style="font-size: 12px; color: var(--muted); margin-top: 2px;"></div>
+        </div>
+        <div class="summary-total" id="summaryPrice">--</div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+        Confirm &amp; Lock Slot
+      </button>
+    </form>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span id="footerCopy"></span>
+    <button class="admin-trigger" id="openAdminBtn">Owner Panel</button>
+  </footer>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal-backdrop" id="confirmModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="font-size: 18px; color: var(--success);">Booking Confirmed</h2>
+      <button class="close-btn" onclick="closeModal('confirmModal')">&times;</button>
+    </div>
+    <p style="font-size: 14px; color: var(--muted); margin-bottom: 14px;">
+      Your slot is locked in real time. Tap below to send your booking details via WhatsApp.
+    </p>
+    <div id="confirmDetails" class="card" style="background: var(--surface-2); margin-bottom: 16px; font-size: 13px;"></div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <a id="waConfirmLink" href="#" target="_blank" rel="noopener" class="btn btn-success" style="flex: 1;">
+        Send on WhatsApp
+      </a>
+      <button class="btn btn-ghost" onclick="closeModal('confirmModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Modal -->
+<div class="modal-backdrop" id="adminModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="font-size: 18px;">Owner Panel</h2>
+      <button class="close-btn" onclick="closeModal('adminModal')">&times;</button>
+    </div>
+
+    <!-- PIN Gate -->
+    <div id="adminLoginView">
+      <div class="field" style="margin-bottom: 12px;">
+        <label for="adminPinInput">Enter Owner PIN</label>
+        <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Default: 1234" />
+      </div>
+      <button class="btn btn-primary" style="margin-top: 0;" onclick="verifyAdminPin()">Unlock Dashboard</button>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="adminDashView" style="display: none;">
+      <div class="form-grid" style="margin-bottom: 14px;">
+        <div class="field">
+          <label for="adminDateSelect">Viewing Date</label>
+          <select id="adminDateSelect" onchange="renderAdminBookings()"></select>
+        </div>
+        <div class="field">
+          <label for="adminResSelect">Quick Walk-In Block</label>
+          <select id="adminResSelect" onchange="renderAdminQuickBlock()"></select>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-val" id="statCount">0</div>
+          <div class="stat-lbl">Bookings</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statRevenue" style="color: var(--success);">0</div>
+          <div class="stat-lbl">Est. Revenue</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statBlocked" style="color: var(--warning);">0</div>
+          <div class="stat-lbl">Walk-In Locks</div>
+        </div>
+      </div>
+
+      <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">1-Tap Walk-In Slot Lock</div>
+      <div class="slot-grid" id="adminSlotGrid" style="margin-bottom: 18px;"></div>
+
+      <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">Bookings for Selected Date</div>
+      <div id="adminBookingList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================================
+   1. BUSINESS CONFIGURATION — EDIT ONLY THIS BLOCK TO CUSTOMIZE YOUR SITE
+   ============================================================================ */
+const CONFIG = {
+  brand: {
+    name: "Apex Studio & Arena",
+    tagline: "Book your session in 30 seconds — zero commission, instant lock.",
+    badge: "Direct Booking",
+    openHours: "Open Daily: 10:00 AM – 10:00 PM",
+    address: "123 Main Street, Downtown",
+    mapsUrl: "https://maps.google.com/?q=Downtown",
+    currency: "$",
+    paymentNote: "Pay at venue upon arrival. Free reschedule up to 2 hours prior."
+  },
+
+  theme: {
+    accent: "#3b82f6",       // Primary brand color (hex)
+    accentHover: "#2563eb",  // Button hover color
+    bg: "#0b0f19",           // Page background
+    surface: "#131a2a"       // Card background
+  },
+
+  booking: {
+    daysAhead: 10,           // Rolling booking window in days
+    startHour: 10,           // 24h format (10 = 10:00 AM)
+    endHour: 22,             // 24h format (22 = 10:00 PM, last slot starts at 21:00)
+    whatsappNumber: "15550109999" // Country code + number, NO "+" or spaces
+  },
+
+  resources: [
+    {
+      id: "suite-a",
+      name: "Pro Suite A",
+      subtitle: "4K setup • Up to 4 guests",
+      price: 25,
+      tag: "Most Popular"
+    },
+    {
+      id: "suite-b",
+      name: "Standard Suite B",
+      subtitle: "Private room • Up to 2 guests",
+      price: 18,
+      tag: "Great Value"
+    },
+    {
+      id: "vip-lounge",
+      name: "VIP Private Lounge",
+      subtitle: "Full space • Up to 8 guests",
+      price: 45,
+      tag: "Groups"
+    }
+  ],
+
+  // Paste your Firebase Realtime Database URL below for live multi-device sync.
+  // Leave blank ("") to run in local Interactive Demo Mode.
+  firebase: {
+    databaseURL: ""
+  },
+
+  // Optional: Instant Telegram alert to owner on every new booking
+  telegram: {
+    botToken: "",
+    chatId: ""
+  },
+
+  admin: {
+    pin: "1234"
+  }
+};
+
+/* ============================================================================
+   2. CORE ENGINE — NO EDITS NEEDED BELOW THIS LINE
+   ============================================================================ */
+let db = null;
+let isDemoMode = true;
+let selectedResourceId = CONFIG.resources[0].id;
+let selectedDate = "";
+let selectedSlot = null;
+let currentDayBookings = {};
+let activeRef = null;
+
+// Apply Theme & Brand Copy
+function applyBranding() {
+  const r = document.documentElement.style;
+  r.setProperty("--accent", CONFIG.theme.accent);
+  r.setProperty("--accent-hover", CONFIG.theme.accentHover);
+  r.setProperty("--bg", CONFIG.theme.bg);
+  r.setProperty("--surface", CONFIG.theme.surface);
+
+  document.title = `${CONFIG.brand.name} — Live Booking`;
+  document.getElementById("brandBadge").textContent = CONFIG.brand.badge;
+  document.getElementById("brandName").textContent = CONFIG.brand.name;
+  document.getElementById("brandTagline").textContent = CONFIG.brand.tagline;
+  document.getElementById("brandHours").textContent = CONFIG.brand.openHours;
+  document.getElementById("brandAddress").textContent = CONFIG.brand.address;
+  document.getElementById("brandMaps").href = CONFIG.brand.mapsUrl;
+  document.getElementById("paymentNote").textContent = CONFIG.brand.paymentNote;
+  document.getElementById("footerCopy").textContent = `© ${new Date().getFullYear()} ${CONFIG.brand.name}`;
+}
+
+// Initialize Firebase or Demo Fallback
+function initDatabase() {
+  const badge = document.getElementById("syncBadge");
+  const url = (CONFIG.firebase.databaseURL || "").trim();
+
+  if (url) {
+    try {
+      firebase.initializeApp({ databaseURL: url });
+      db = firebase.database();
+      isDemoMode = false;
+      badge.className = "pill live";
+      badge.innerHTML = `<span class="dot"></span> Live Availability`;
+    } catch (err) {
+      console.error("Firebase init failed, switching to Demo Mode:", err);
+      enableDemoBadge(badge);
+    }
+  } else {
+    enableDemoBadge(badge);
+  }
+}
+
+function enableDemoBadge(badge) {
+  isDemoMode = true;
+  badge.className = "pill demo";
+  badge.innerHTML = `<span class="dot"></span> Demo Mode (Local)`;
+}
+
+// Helpers
+function escapeHtml(str) {
+  return String(str || "").replace(/[&<>"']/g, m => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[m]));
+}
+
+function formatDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatHour(hour) {
+  const period = hour >= 12 ? "PM" : "AM";
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12}:00 ${period}`;
+}
+
+function getSlotsList() {
+  const slots = [];
+  for (let h = CONFIG.booking.startHour; h < CONFIG.booking.endHour; h++) {
+    slots.push({
+      key: `${String(h).padStart(2, "0")}00`,
+      hour: h,
+      label: formatHour(h)
+    });
+  }
+  return slots;
+}
+
+function getDatesList() {
+  const list = [];
+  const today = new Date();
+  for (let i = 0; i < CONFIG.booking.daysAhead; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    list.push({
+      key: formatDateKey(d),
+      dayLabel: i === 0 ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" }),
+      num: d.getDate(),
+      mon: d.toLocaleDateString("en-US", { month: "short" }),
+      full: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+    });
+  }
+  return list;
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+// Local Demo Storage Helpers
+function getDemoData(dateKey) {
+  const all = JSON.parse(localStorage.getItem("bookflow_demo_db") || "{}");
+  return all[dateKey] || {};
+}
+
+function setDemoSlot(dateKey, slotId, payload) {
+  const all = JSON.parse(localStorage.getItem("bookflow_demo_db") || "{}");
+  if (!all[dateKey]) all[dateKey] = {};
+  if (payload === null) {
+    delete all[dateKey][slotId];
+  } else {
+    if (all[dateKey][slotId]) return false; // Prevent double booking
+    all[dateKey][slotId] = payload;
+  }
+  localStorage.setItem("bookflow_demo_db", JSON.stringify(all));
+  return true;
+}
+
+// Subscribe to Selected Date Bookings
+function subscribeToDate(dateKey) {
+  selectedDate = dateKey;
+  selectedSlot = null;
+  updateSummary();
+
+  if (isDemoMode) {
+    currentDayBookings = getDemoData(dateKey);
+    renderSlots();
+    return;
+  }
+
+  if (activeRef) activeRef.off();
+  activeRef = db.ref(`bookings/${dateKey}`);
+  activeRef.on("value", snap => {
+    currentDayBookings = snap.val() || {};
+    renderSlots();
+    if (document.getElementById("adminDashView").style.display === "block") {
+      renderAdminBookings();
+    }
+  });
+}
+
+// Render UI
+function renderResources() {
+  const grid = document.getElementById("resourceGrid");
+  grid.innerHTML = CONFIG.resources.map(res => `
+    <button type="button" class="resource-card ${res.id === selectedResourceId ? "active" : ""}" onclick="selectResource('${res.id}')">
+      <div class="res-top">
+        <span class="res-name">${escapeHtml(res.name)}</span>
+        <span class="res-price">${CONFIG.brand.currency}${res.price}/hr</span>
+      </div>
+      <div class="res-sub">${escapeHtml(res.subtitle)}</div>
+      ${res.tag ? `<span class="res-tag">${escapeHtml(res.tag)}</span>` : ""}
+    </button>
+  `).join("");
+}
+
+function selectResource(id) {
+  selectedResourceId = id;
+  selectedSlot = null;
+  renderResources();
+  renderSlots();
+  updateSummary();
+}
+
+function renderDates() {
+  const dates = getDatesList();
+  if (!selectedDate) selectedDate = dates[0].key;
+
+  document.getElementById("dateStrip").innerHTML = dates.map(d => `
+    <button type="button" class="date-btn ${d.key === selectedDate ? "active" : ""}" onclick="selectDate('${d.key}')">
+      <div class="date-day">${d.dayLabel}</div>
+      <div class="date-num">${d.num}</div>
+      <div class="date-mon">${d.mon}</div>
+    </button>
+  `).join("");
+}
+
+function selectDate(dateKey) {
+  selectedDate = dateKey;
+  renderDates();
+  subscribeToDate(dateKey);
+}
+
+function renderSlots() {
+  const grid = document.getElementById("slotGrid");
+  const slots = getSlotsList();
+  const now = new Date();
+  const todayKey = formatDateKey(now);
+  const currentHour = now.getHours();
+
+  grid.innerHTML = slots.map(s => {
+    const slotId = `${selectedResourceId}_${s.key}`;
+    const isBooked = Boolean(currentDayBookings[slotId]);
+    const isPast = selectedDate === todayKey && s.hour <= currentHour;
+    const isSelected = selectedSlot === s.key;
+
+    let cls = "slot-btn";
+    if (isBooked) cls += " booked";
+    else if (isPast) cls += " past";
+    else if (isSelected) cls += " selected";
+
+    return `
+      <button type="button" class="${cls}" ${isBooked || isPast ? "disabled" : ""} onclick="selectSlot('${s.key}')">
+        ${s.label}
+      </button>
+    `;
+  }).join("");
+}
+
+function selectSlot(slotKey) {
+  selectedSlot = slotKey;
+  renderSlots();
+  updateSummary();
+}
+
+function updateSummary() {
+  const res = CONFIG.resources.find(r => r.id === selectedResourceId);
+  const summaryEl = document.getElementById("summaryText");
+  const priceEl = document.getElementById("summaryPrice");
+  const btn = document.getElementById("submitBtn");
+
+  if (!selectedSlot) {
+    summaryEl.textContent = `${res.name} • Pick a time slot above`;
+    priceEl.textContent = `${CONFIG.brand.currency}${res.price}`;
+    btn.disabled = true;
+    return;
+  }
+
+  const slotObj = getSlotsList().find(s => s.key === selectedSlot);
+  summaryEl.textContent = `${res.name} • ${selectedDate} at ${slotObj.label}`;
+  priceEl.textContent = `${CONFIG.brand.currency}${res.price}`;
+  btn.disabled = false;
+}
+
+// Submit Booking with Atomic Slot Locking
+document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!selectedSlot) return;
+
+  const btn = document.getElementById("submitBtn");
+  btn.disabled = true;
+  btn.textContent = "Locking Slot...";
+
+  const res = CONFIG.resources.find(r => r.id === selectedResourceId);
+  const slotObj = getSlotsList().find(s => s.key === selectedSlot);
+  const slotId = `${selectedResourceId}_${selectedSlot}`;
+
+  const booking = {
+    id: "BK-" + Math.random().toString(36).substring(2, 7).toUpperCase(),
+    resourceId: res.id,
+    resourceName: res.name,
+    date: selectedDate,
+    slotKey: selectedSlot,
+    slotLabel: slotObj.label,
+    price: res.price,
+    name: document.getElementById("custName").value.trim(),
+    phone: document.getElementById("custPhone").value.trim(),
+    note: document.getElementById("custNote").value.trim(),
+    type: "online",
+    createdAt: Date.now()
+  };
+
+  try {
+    let locked = false;
+
+    if (isDemoMode) {
+      locked = setDemoSlot(selectedDate, slotId, booking);
+      currentDayBookings = getDemoData(selectedDate);
+      renderSlots();
+    } else {
+      const result = await db.ref(`bookings/${selectedDate}/${slotId}`).transaction(current => {
+        if (current !== null) return; // Abort: already taken
+        return booking;
+      });
+      locked = result.committed;
+    }
+
+    if (!locked) {
+      showToast("That slot was just booked by someone else. Pick another time.");
+      selectedSlot = null;
+      updateSummary();
+      return;
+    }
+
+    sendTelegramAlert(booking);
+    showConfirmation(booking);
+    document.getElementById("bookingForm").reset();
+    selectedSlot = null;
+    updateSummary();
+  } catch (err) {
+    console.error(err);
+    showToast("Could not complete booking. Check your internet connection.");
+  } finally {
+    btn.textContent = "Confirm & Lock Slot";
+    updateSummary();
+  }
+});
+
+function showConfirmation(b) {
+  document.getElementById("confirmDetails").innerHTML = `
+    <div><strong>Ref ID:</strong> ${escapeHtml(b.id)}</div>
+    <div><strong>Space:</strong> ${escapeHtml(b.resourceName)}</div>
+    <div><strong>Date &amp; Time:</strong> ${escapeHtml(b.date)} at ${escapeHtml(b.slotLabel)}</div>
+    <div><strong>Total:</strong> ${CONFIG.brand.currency}${b.price}</div>
+    <div><strong>Name:</strong> ${escapeHtml(b.name)} (${escapeHtml(b.phone)})</div>
+  `;
+
+  const msg = encodeURIComponent(
+    `Hi ${CONFIG.brand.name}, I just booked a slot!\n\n` +
+    `Ref: ${b.id}\nSpace: ${b.resourceName}\nDate: ${b.date}\nTime: ${b.slotLabel}\n` +
+    `Name: ${b.name}\nPhone: ${b.phone}` +
+    (b.note ? `\nNotes: ${b.note}` : "")
+  );
+
+  document.getElementById("waConfirmLink").href = `https://wa.me/${CONFIG.booking.whatsappNumber}?text=${msg}`;
+  openModal("confirmModal");
+}
+
+function sendTelegramAlert(b) {
+  const { botToken, chatId } = CONFIG.telegram;
+  if (!botToken || !chatId) return;
+
+  const text = `New Booking (${b.id})\n${b.resourceName}\n${b.date} | ${b.slotLabel}\n${b.name} (${b.phone})\nAmount: ${CONFIG.brand.currency}${b.price}`;
+  fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text })
+  }).catch(() => {});
+}
+
+/* ============================================================================
+   3. OWNER ADMIN PANEL
+   ============================================================================ */
+document.getElementById("openAdminBtn").addEventListener("click", () => {
+  openModal("adminModal");
+});
+
+function verifyAdminPin() {
+  const entered = document.getElementById("adminPinInput").value.trim();
+  if (entered !== CONFIG.admin.pin) {
+    showToast("Incorrect PIN");
+    return;
+  }
+  document.getElementById("adminLoginView").style.display = "none";
+  document.getElementById("adminDashView").style.display = "block";
+  populateAdminSelects();
+  renderAdminBookings();
+}
+
+function populateAdminSelects() {
+  const dates = getDatesList();
+  document.getElementById("adminDateSelect").innerHTML = dates.map(d =>
+    `<option value="${d.key}" ${d.key === selectedDate ? "selected" : ""}>${d.full} (${d.key})</option>`
+  ).join("");
+
+  document.getElementById("adminResSelect").innerHTML = CONFIG.resources.map(r =>
+    `<option value="${r.id}">${escapeHtml(r.name)}</option>`
+  ).join("");
+}
+
+async function fetchDateData(dateKey) {
+  if (isDemoMode) return getDemoData(dateKey);
+  const snap = await db.ref(`bookings/${dateKey}`).once("value");
+  return snap.val() || {};
+}
+
+async function renderAdminBookings() {
+  const dateKey = document.getElementById("adminDateSelect").value;
+  const data = await fetchDateData(dateKey);
+  const entries = Object.entries(data);
+
+  let revenue = 0;
+  let blockedCount = 0;
+  entries.forEach(([, b]) => {
+    if (b.type === "walkin") blockedCount++;
+    else revenue += Number(b.price || 0);
+  });
+
+  document.getElementById("statCount").textContent = entries.length - blockedCount;
+  document.getElementById("statRevenue").textContent = `${CONFIG.brand.currency}${revenue}`;
+  document.getElementById("statBlocked").textContent = blockedCount;
+
+  renderAdminQuickBlock(data);
+
+  const listEl = document.getElementById("adminBookingList");
+  if (!entries.length) {
+    listEl.innerHTML = `<p style="font-size:13px; color:var(--muted);">No bookings for this date yet.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = entries.map(([slotId, b]) => `
+    <div class="booking-item">
+      <div style="font-size:13px;">
+        <strong>${escapeHtml(b.slotLabel)}</strong> • ${escapeHtml(b.resourceName)}
+        <div style="color:var(--muted); font-size:12px;">
+          ${b.type === "walkin" ? "Walk-In Lock (Manual)" : `${escapeHtml(b.name)} • ${escapeHtml(b.phone)}`}
+        </div>
+      </div>
+      <button class="btn btn-danger" onclick="cancelSlot('${dateKey}', '${slotId}')">Release</button>
+    </div>
+  `).join("");
+}
+
+async function renderAdminQuickBlock(cachedData) {
+  const dateKey = document.getElementById("adminDateSelect").value;
+  const resId = document.getElementById("adminResSelect").value;
+  const data = cachedData || await fetchDateData(dateKey);
+  const slots = getSlotsList();
+
+  document.getElementById("adminSlotGrid").innerHTML = slots.map(s => {
+    const slotId = `${resId}_${s.key}`;
+    const existing = data[slotId];
+    const isBooked = Boolean(existing);
+    return `
+      <button type="button" class="slot-btn ${isBooked ? "booked" : ""}" style="text-decoration:none; cursor:pointer;"
+        onclick="toggleWalkInLock('${dateKey}', '${resId}', '${s.key}', '${s.label}', ${isBooked})">
+        ${s.label} ${isBooked ? "🔒" : ""}
+      </button>
+    `;
+  }).join("");
+}
+
+async function toggleWalkInLock(dateKey, resId, slotKey, slotLabel, isCurrentlyBooked) {
+  const slotId = `${resId}_${slotKey}`;
+  if (isCurrentlyBooked) {
+    await cancelSlot(dateKey, slotId);
+    return;
+  }
+
+  const res = CONFIG.resources.find(r => r.id === resId);
+  const payload = {
+    id: "WALKIN",
+    resourceId: resId,
+    resourceName: res.name,
+    date: dateKey,
+    slotKey,
+    slotLabel,
+    price: 0,
+    name: "Walk-In",
+    phone: "-",
+    type: "walkin",
+    createdAt: Date.now()
+  };
+
+  if (isDemoMode) {
+    setDemoSlot(dateKey, slotId, payload);
+  } else {
+    await db.ref(`bookings/${dateKey}/${slotId}`).set(payload);
+  }
+  showToast(`Locked ${slotLabel}`);
+  if (dateKey === selectedDate) {
+    currentDayBookings = isDemoMode ? getDemoData(dateKey) : currentDayBookings;
+    renderSlots();
+  }
+  renderAdminBookings();
+}
+
+async function cancelSlot(dateKey, slotId) {
+  if (isDemoMode) {
+    setDemoSlot(dateKey, slotId, null);
+  } else {
+    await db.ref(`bookings/${dateKey}/${slotId}`).remove();
+  }
+  showToast("Slot released");
+  if (dateKey === selectedDate) {
+    currentDayBookings = isDemoMode ? getDemoData(dateKey) : currentDayBookings;
+    renderSlots();
+  }
+  renderAdminBookings();
+}
+
+function openModal(id) { document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+// Boot
+applyBranding();
+initDatabase();
+renderResources();
+renderDates();
+subscribeToDate(selectedDate);
+</script>
+</body>
+</html>
